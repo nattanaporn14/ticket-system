@@ -1,0 +1,1133 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SiamVoyage - ระบบจองตั๋วท่องเที่ยวและการเดินทาง</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Prompt & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Prompt', 'Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                            900: '#1e3a8a',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom scrollbar & Ticket cutout styling */
+        body {
+            font-family: 'Prompt', 'Inter', sans-serif;
+            background-color: #f8fafc;
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        .ticket-divider {
+            position: relative;
+            border-top: 2px dashed #cbd5e1;
+        }
+        .ticket-divider::before,
+        .ticket-divider::after {
+            content: '';
+            position: absolute;
+            top: -12px;
+            width: 24px;
+            height: 24px;
+            background-color: #0f172a; /* matches modal backdrop */
+            border-radius: 9999px;
+        }
+        .ticket-divider::before {
+            left: -28px;
+        }
+        .ticket-divider::after {
+            right: -28px;
+        }
+        @media (min-width: 768px) {
+            .ticket-divider-vertical {
+                position: relative;
+                border-left: 2px dashed #cbd5e1;
+            }
+            .ticket-divider-vertical::before,
+            .ticket-divider-vertical::after {
+                content: '';
+                position: absolute;
+                left: -13px;
+                width: 24px;
+                height: 24px;
+                background-color: rgba(15, 23, 42, 0.75);
+                border-radius: 9999px;
+            }
+            .ticket-divider-vertical::before {
+                top: -28px;
+            }
+            .ticket-divider-vertical::after {
+                bottom: -28px;
+            }
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased selection:bg-blue-600 selection:text-white">
+
+    <!-- Toast Notification Container (Replaces alert()) -->
+    <div id="toast-container" class="fixed top-5 right-5 z-[100] flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Navigation Bar -->
+    <nav class="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-200/80 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <!-- Logo -->
+                <div class="flex items-center gap-3 cursor-pointer" onclick="resetFilters()">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-500 flex items-center justify-center text-white shadow-md shadow-blue-500/20">
+                        <i class="fa-solid fa-plane-departure text-lg"></i>
+                    </div>
+                    <div>
+                        <span class="text-xl font-bold bg-gradient-to-r from-blue-700 to-indigo-600 bg-clip-text text-transparent">SiamVoyage</span>
+                        <span class="hidden sm:inline-block text-xs text-slate-400 block -mt-1">ระบบจองตั๋วท่องเที่ยวเอเชีย & ไทย</span>
+                    </div>
+                </div>
+
+                <!-- Right Actions -->
+                <div class="flex items-center gap-3">
+                    <button onclick="openMyBookingsModal()" class="relative inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 font-medium text-sm transition-all duration-200 border border-slate-200/80">
+                        <i class="fa-solid fa-ticket text-blue-600"></i>
+                        <span>ประวัติการจองของฉัน</span>
+                        <span id="booking-count-badge" class="inline-flex items-center justify-center px-2 py-0.5 text-xs font-bold leading-none text-white bg-blue-600 rounded-full">0</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero & Search Section -->
+    <header class="relative bg-gradient-to-br from-slate-900 via-blue-950 to-indigo-950 text-white overflow-hidden">
+        <!-- Decorative Background Shapes -->
+        <div class="absolute inset-0 opacity-20 pointer-events-none">
+            <div class="absolute -top-24 -right-24 w-96 h-96 rounded-full bg-blue-500 blur-3xl"></div>
+            <div class="absolute bottom-0 left-10 w-80 h-80 rounded-full bg-teal-400 blur-3xl"></div>
+        </div>
+
+        <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14">
+            <div class="max-w-3xl">
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-blue-200 text-xs sm:text-sm mb-4">
+                    <i class="fa-solid fa-sparkles text-amber-400"></i>
+                    <span>ครอบคลุม 55 จุดหมายปลายทางยอดฮิต ทั้งในไทยและเอเชีย</span>
+                </div>
+                <h1 class="text-2xl sm:text-4xl lg:text-5xl font-bold tracking-tight leading-tight mb-3">
+                    ออกเดินทางสู่จุดหมายในฝัน <br class="hidden sm:inline">จองตั๋วง่าย ราคาโปร่งใส
+                </h1>
+                <p class="text-slate-300 text-sm sm:text-base mb-6 max-w-2xl">
+                    เลือกจองตั๋วเครื่องบินและแพ็กเกจเดินทางสู่ จีน ทะเลไทย ภาคเหนือ ฮ่องกง เกาหลีใต้ และญี่ปุ่น พร้อมรับ E-Ticket ทันที
+                </p>
+            </div>
+
+            <!-- Search Bar Box -->
+            <div class="bg-white rounded-2xl p-3 sm:p-4 shadow-xl shadow-slate-950/30 max-w-4xl">
+                <div class="flex flex-col sm:flex-row gap-3">
+                    <div class="relative flex-1">
+                        <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-400">
+                            <i class="fa-solid fa-magnifying-glass"></i>
+                        </div>
+                        <input type="text" id="search-input" oninput="handleSearch()" 
+                            placeholder="ค้นหาชื่อเมือง, จังหวัด, ย่าน หรือประเทศ (เช่น โตเกียว, ภูเก็ต, เชียงใหม่, ปักกิ่ง)..." 
+                            class="w-full pl-11 pr-10 py-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white transition-all text-sm sm:text-base">
+                        <button id="clear-search-btn" onclick="clearSearch()" class="hidden absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600">
+                            <i class="fa-solid fa-circle-xmark"></i>
+                        </button>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <select id="sort-select" onchange="renderDestinations()" class="w-full sm:w-auto px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <option value="default">เรียงตามแนะนำ</option>
+                            <option value="price-asc">ราคา: ต่ำไปสูง</option>
+                            <option value="price-desc">ราคา: สูงไปต่ำ</option>
+                            <option value="name">ชื่อเมือง (ก-ฮ)</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Category Filter Tabs -->
+    <section class="sticky top-16 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
+            <div id="category-tabs" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 sm:pb-0">
+                <!-- Tabs injected via JS -->
+            </div>
+        </div>
+    </section>
+
+    <!-- Main Content: Destination Cards Grid -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <!-- Results Summary -->
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-6">
+            <div>
+                <h2 id="section-title" class="text-xl sm:text-2xl font-bold text-slate-800">จุดหมายปลายทางทั้งหมด</h2>
+                <p id="section-subtitle" class="text-sm text-slate-500">แสดงทั้งหมด 55 จุดหมายปลายทาง</p>
+            </div>
+            <div class="text-xs text-slate-500 bg-white px-3 py-1.5 rounded-lg border border-slate-200">
+                <i class="fa-solid fa-plane text-blue-500 mr-1"></i> ต้นทาง: กรุงเทพฯ (BKK / DMK)
+            </div>
+        </div>
+
+        <!-- Destinations Grid -->
+        <div id="destinations-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+            <!-- Cards injected via JS -->
+        </div>
+
+        <!-- Empty State -->
+        <div id="empty-state" class="hidden text-center py-16 bg-white rounded-3xl border border-slate-200/80 shadow-sm">
+            <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-slate-100 flex items-center justify-center text-slate-400 text-2xl">
+                <i class="fa-solid fa-map-location-dot"></i>
+            </div>
+            <h3 class="text-lg font-semibold text-slate-800 mb-1">ไม่พบจุดหมายปลายทางที่คุณค้นหา</h3>
+            <p class="text-sm text-slate-500 mb-4">ลองค้นหาด้วยคำอื่น หรือเลือกดูจากหมวดหมู่ทั้งหมด</p>
+            <button onclick="resetFilters()" class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium transition-colors">
+                แสดงจุดหมายทั้งหมด
+            </button>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200 mt-12">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col sm:flex-row justify-between items-center gap-4 text-sm text-slate-500">
+            <div class="flex items-center gap-2">
+                <i class="fa-solid fa-plane-departure text-blue-600"></i>
+                <span class="font-semibold text-slate-700">SiamVoyage Booking System</span>
+                <span>• ระบบจองตั๋วท่องเที่ยวออนไลน์</span>
+            </div>
+            <div>ข้อมูลจุดหมายปลายทางครบ 6 หมวดหมู่ (55 แห่ง) พร้อมระบบ E-Ticket</div>
+        </div>
+    </footer>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 1: BOOKING FORM MODAL -->
+    <!-- ===================================================================== -->
+    <div id="booking-modal" class="fixed inset-0 z-50 hidden overflow-y-auto bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-2xl w-full overflow-hidden shadow-2xl transform transition-all my-8">
+            <!-- Modal Header with Destination Gradient -->
+            <div id="modal-header-banner" class="relative p-6 text-white bg-gradient-to-r from-blue-600 to-indigo-600">
+                <button onclick="closeBookingModal()" class="absolute top-4 right-4 w-9 h-9 rounded-full bg-black/20 hover:bg-black/30 text-white flex items-center justify-center transition-colors">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+                <div class="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-white/80 mb-1">
+                    <span id="modal-category-badge">หมวดหมู่</span>
+                    <span>•</span>
+                    <span id="modal-code-badge">CODE</span>
+                </div>
+                <h3 id="modal-dest-name" class="text-2xl sm:text-3xl font-bold">ชื่อเมือง</h3>
+                <p id="modal-dest-desc" class="text-sm text-white/90 mt-1">คำอธิบายสถานที่</p>
+            </div>
+
+            <!-- Booking Form -->
+            <form id="booking-form" onsubmit="submitBooking(event)" class="p-6 space-y-5">
+                <!-- Trip Type & Departure Origin -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 uppercase mb-1.5">ประเภทการเดินทาง</label>
+                        <div class="grid grid-cols-2 gap-2 bg-slate-100 p-1 rounded-xl">
+                            <label class="cursor-pointer">
+                                <input type="radio" name="tripType" value="roundtrip" checked onchange="calculateTotal()" class="peer sr-only">
+                                <div class="text-center py-2 px-3 rounded-lg text-sm font-medium text-slate-600 peer-checked:bg-white peer-checked:text-blue-600 peer-checked:shadow-sm transition-all">
+                                    ไป-กลับ
+                                </div>
+                            </label>
+                            <label class="cursor-pointer">
+                                <input type="radio" name="tripType" value="oneway" onchange="calculateTotal()" class="peer sr-only">
+                                <div class="text-center py-2 px-3 rounded-lg text-sm font-medium text-slate-600 peer-checked:bg-white peer-checked:text-blue-600 peer-checked:shadow-sm transition-all">
+                                    เที่ยวเดียว
+                                </div>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 uppercase mb-1.5">จุดเริ่มต้นเดินทาง</label>
+                        <select id="origin-select" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <option value="กรุงเทพฯ (BKK/DMK)">กรุงเทพฯ (BKK / DMK)</option>
+                            <option value="เชียงใหม่ (CNX)">เชียงใหม่ (CNX)</option>
+                            <option value="ภูเก็ต (HKT)">ภูเก็ต (HKT)</option>
+                            <option value="ขอนแก่น (KKC)">ขอนแก่น (KKC)</option>
+                            <option value="หาดใหญ่ (HDY)">หาดใหญ่ (HDY)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Travel Dates -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 uppercase mb-1.5">วันที่ออกเดินทาง <span class="text-rose-500">*</span></label>
+                        <input type="date" id="depart-date" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <div id="return-date-wrapper">
+                        <label class="block text-xs font-semibold text-slate-600 uppercase mb-1.5">วันที่เดินทางกลับ <span class="text-rose-500">*</span></label>
+                        <input type="date" id="return-date" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                </div>
+
+                <!-- Passengers & Cabin Class -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 uppercase mb-1.5">ผู้ใหญ่ (12+ ปี)</label>
+                        <div class="flex items-center border border-slate-200 rounded-xl overflow-hidden">
+                            <button type="button" onclick="adjustPassenger('adult', -1)" class="w-10 h-10 bg-slate-50 hover:bg-slate-100 text-slate-600 font-bold">-</button>
+                            <input type="number" id="adult-count" value="1" min="1" max="9" readonly class="w-full text-center text-sm font-semibold text-slate-800 focus:outline-none">
+                            <button type="button" onclick="adjustPassenger('adult', 1)" class="w-10 h-10 bg-slate-50 hover:bg-slate-100 text-slate-600 font-bold">+</button>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 uppercase mb-1.5">เด็ก (2-11 ปี) <span class="text-emerald-600 text-[11px]">ลด 25%</span></label>
+                        <div class="flex items-center border border-slate-200 rounded-xl overflow-hidden">
+                            <button type="button" onclick="adjustPassenger('child', -1)" class="w-10 h-10 bg-slate-50 hover:bg-slate-100 text-slate-600 font-bold">-</button>
+                            <input type="number" id="child-count" value="0" min="0" max="9" readonly class="w-full text-center text-sm font-semibold text-slate-800 focus:outline-none">
+                            <button type="button" onclick="adjustPassenger('child', 1)" class="w-10 h-10 bg-slate-50 hover:bg-slate-100 text-slate-600 font-bold">+</button>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 uppercase mb-1.5">ชั้นที่นั่ง / แพ็กเกจ</label>
+                        <select id="cabin-class" onchange="calculateTotal()" class="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <option value="Economy">Economy (ชั้นประหยัด)</option>
+                            <option value="Business">Business (ชั้นธุรกิจ x1.8)</option>
+                            <option value="First Class">First Class (ชั้นหนึ่ง x2.6)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Passenger Contact Info -->
+                <div class="border-t border-slate-100 pt-4">
+                    <h4 class="text-sm font-semibold text-slate-800 mb-3 flex items-center gap-2">
+                        <i class="fa-solid fa-user-check text-blue-600"></i> ข้อมูลผู้จองตั๋วหลัก
+                    </h4>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">ชื่อ-นามสกุล ผู้โดยสาร <span class="text-rose-500">*</span></label>
+                            <input type="text" id="passenger-name" required placeholder="เช่น สมชาย ใจดี" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-600 mb-1">เบอร์โทรศัพท์ติดต่อ <span class="text-rose-500">*</span></label>
+                            <input type="tel" id="passenger-phone" required placeholder="เช่น 081-234-5678" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Price Summary Box -->
+                <div class="bg-blue-50/80 border border-blue-100 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                    <div>
+                        <div class="text-xs text-slate-500" id="price-breakdown-text">ผู้ใหญ่ 1 ท่าน • Economy • ไป-กลับ</div>
+                        <div class="text-xs text-blue-600 font-medium mt-0.5">รวมภาษีสนามบินและค่าธรรมเนียมแล้ว</div>
+                    </div>
+                    <div class="text-left sm:text-right">
+                        <span class="text-xs text-slate-500 block">ยอดชำระสุทธิ</span>
+                        <span id="total-price-display" class="text-2xl font-bold text-blue-700">฿0</span>
+                    </div>
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="flex items-center justify-end gap-3 pt-2">
+                    <button type="button" onclick="closeBookingModal()" class="px-5 py-2.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-sm font-medium transition-colors">
+                        ยกเลิก
+                    </button>
+                    <button type="submit" class="px-6 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white text-sm font-semibold shadow-lg shadow-blue-600/25 flex items-center gap-2 transition-all">
+                        <i class="fa-solid fa-check-circle"></i>
+                        <span>ยืนยันการจองและออกตั๋ว</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 2: E-TICKET / BOARDING PASS MODAL -->
+    <!-- ===================================================================== -->
+    <div id="eticket-modal" class="fixed inset-0 z-50 hidden overflow-y-auto bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="max-w-2xl w-full my-8">
+            <!-- Success Header -->
+            <div class="text-center text-white mb-4">
+                <div class="inline-flex items-center justify-center w-12 h-12 rounded-full bg-emerald-500 text-white text-xl mb-2 shadow-lg shadow-emerald-500/30">
+                    <i class="fa-solid fa-check"></i>
+                </div>
+                <h3 class="text-xl font-bold">ออกตั๋วอิเล็กทรอนิกส์ (E-Ticket) สำเร็จ!</h3>
+                <p class="text-xs text-slate-300">บันทึกข้อมูลลงในประวัติการจองเรียบร้อยแล้ว</p>
+            </div>
+
+            <!-- Boarding Pass Card -->
+            <div id="eticket-content" class="bg-white rounded-3xl overflow-hidden shadow-2xl">
+                <!-- Top Airline Strip -->
+                <div id="ticket-banner" class="bg-gradient-to-r from-blue-600 to-indigo-700 px-6 py-4 text-white flex justify-between items-center">
+                    <div class="flex items-center gap-2.5">
+                        <i class="fa-solid fa-plane-departure text-lg"></i>
+                        <div>
+                            <span class="font-bold tracking-wide text-sm block">SIAMVOYAGE E-TICKET</span>
+                            <span class="text-[11px] text-blue-100" id="ticket-cabin-badge">ECONOMY CLASS</span>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <span class="text-[11px] text-blue-100 block">BOOKING REF</span>
+                        <span id="ticket-ref" class="font-mono font-bold text-lg tracking-wider bg-white/15 px-2.5 py-0.5 rounded-lg">SV-884920</span>
+                    </div>
+                </div>
+
+                <!-- Route & Flight Details -->
+                <div class="p-6">
+                    <div class="flex items-center justify-between gap-4 mb-6">
+                        <div>
+                            <span class="text-xs text-slate-400 uppercase block">ต้นทาง (FROM)</span>
+                            <span id="ticket-origin-code" class="text-2xl sm:text-3xl font-bold text-slate-800">BKK</span>
+                            <span id="ticket-origin-name" class="text-xs text-slate-500 block mt-0.5">กรุงเทพฯ</span>
+                        </div>
+
+                        <div class="flex-1 flex flex-col items-center px-2">
+                            <span id="ticket-trip-type" class="text-[11px] font-semibold text-blue-600 bg-blue-50 px-2.5 py-0.5 rounded-full mb-1">ไป-กลับ</span>
+                            <div class="w-full flex items-center gap-2 text-slate-300">
+                                <div class="h-[2px] flex-1 bg-slate-200"></div>
+                                <i class="fa-solid fa-plane text-blue-600 text-sm"></i>
+                                <div class="h-[2px] flex-1 bg-slate-200"></div>
+                            </div>
+                            <span id="ticket-flight-no" class="text-[11px] text-slate-400 font-mono mt-1">SV-702</span>
+                        </div>
+
+                        <div class="text-right">
+                            <span class="text-xs text-slate-400 uppercase block">ปลายทาง (TO)</span>
+                            <span id="ticket-dest-code" class="text-2xl sm:text-3xl font-bold text-blue-600">NRT</span>
+                            <span id="ticket-dest-name" class="text-xs text-slate-500 block mt-0.5">โตเกียว</span>
+                        </div>
+                    </div>
+
+                    <!-- Passenger & Date Grid -->
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 bg-slate-50 p-4 rounded-2xl border border-slate-100 text-sm">
+                        <div>
+                            <span class="text-[11px] text-slate-400 block">ผู้โดยสารหลัก</span>
+                            <span id="ticket-passenger" class="font-semibold text-slate-800 truncate block">-</span>
+                        </div>
+                        <div>
+                            <span class="text-[11px] text-slate-400 block">จำนวนผู้เดินทาง</span>
+                            <span id="ticket-pax" class="font-semibold text-slate-800">-</span>
+                        </div>
+                        <div>
+                            <span class="text-[11px] text-slate-400 block">วันเดินทางไป</span>
+                            <span id="ticket-depart" class="font-semibold text-slate-800">-</span>
+                        </div>
+                        <div>
+                            <span class="text-[11px] text-slate-400 block">วันเดินทางกลับ</span>
+                            <span id="ticket-return" class="font-semibold text-slate-800">-</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Perforated Divider -->
+                <div class="ticket-divider mx-4"></div>
+
+                <!-- Bottom Stub: QR Code & Total Paid -->
+                <div class="p-6 bg-slate-50/60 flex flex-col sm:flex-row items-center justify-between gap-4">
+                    <div class="flex items-center gap-4">
+                        <!-- Generated SVG QR Code -->
+                        <div id="ticket-qr" class="w-20 h-20 bg-white p-1.5 rounded-xl border border-slate-200 shadow-sm flex-shrink-0"></div>
+                        <div>
+                            <span class="text-xs font-semibold text-slate-700 block">สแกนเพื่อเช็กอิน / Boarding Pass</span>
+                            <span class="text-[11px] text-slate-500 block mt-0.5">เบอร์ติดต่อ: <span id="ticket-phone">-</span></span>
+                            <span class="text-[11px] text-emerald-600 font-medium block mt-0.5"><i class="fa-solid fa-circle-check"></i> ชำระเงินและยืนยันที่นั่งแล้ว</span>
+                        </div>
+                    </div>
+                    <div class="text-center sm:text-right w-full sm:w-auto border-t sm:border-t-0 pt-3 sm:pt-0 border-slate-200">
+                        <span class="text-xs text-slate-400 block">ยอดชำระทั้งหมด</span>
+                        <span id="ticket-price" class="text-xl font-bold text-slate-800">฿0</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Modal Footer Actions -->
+            <div class="flex flex-wrap items-center justify-center gap-3 mt-5">
+                <button onclick="copyTicketRef()" class="px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-sm font-medium backdrop-blur transition-colors flex items-center gap-2">
+                    <i class="fa-regular fa-copy"></i>
+                    <span>คัดลอกรหัสการจอง</span>
+                </button>
+                <button onclick="switchToMyBookings()" class="px-5 py-2.5 rounded-xl bg-white text-slate-800 hover:bg-slate-100 text-sm font-semibold shadow-lg transition-colors flex items-center gap-2">
+                    <i class="fa-solid fa-list-check text-blue-600"></i>
+                    <span>ดูประวัติการจองทั้งหมด</span>
+                </button>
+                <button onclick="closeETicketModal()" class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold shadow-lg transition-colors">
+                    เสร็จสิ้น
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 3: MY BOOKINGS HISTORY MODAL -->
+    <!-- ===================================================================== -->
+    <div id="my-bookings-modal" class="fixed inset-0 z-50 hidden overflow-y-auto bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-3xl w-full overflow-hidden shadow-2xl my-8 flex flex-col max-h-[88vh]">
+            <!-- Header -->
+            <div class="px-6 py-5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center">
+                        <i class="fa-solid fa-ticket text-lg"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-bold text-slate-800">ประวัติการจองตั๋วของฉัน (My Bookings)</h3>
+                        <p class="text-xs text-slate-500">ข้อมูลตั๋วทั้งหมดถูกบันทึกไว้ในเบราว์เซอร์ของคุณ</p>
+                    </div>
+                </div>
+                <button onclick="closeMyBookingsModal()" class="w-9 h-9 rounded-full bg-slate-200/70 hover:bg-slate-300 text-slate-600 flex items-center justify-center transition-colors">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <!-- Bookings List Body -->
+            <div id="bookings-list-container" class="p-6 overflow-y-auto space-y-4 flex-1">
+                <!-- Bookings injected via JS -->
+            </div>
+
+            <!-- Footer -->
+            <div class="px-6 py-4 border-t border-slate-200 bg-slate-50 flex justify-between items-center">
+                <button id="clear-all-bookings-btn" onclick="clearAllBookings()" class="text-xs text-rose-600 hover:text-rose-700 font-medium hidden">
+                    <i class="fa-solid fa-trash-can mr-1"></i> ลบประวัติทั้งหมด
+                </button>
+                <button onclick="closeMyBookingsModal()" class="ml-auto px-5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-sm font-medium transition-colors">
+                    ปิดหน้าต่าง
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- JAVASCRIPT APPLICATION LOGIC -->
+    <!-- ===================================================================== -->
+    <script>
+        // ---------------------------------------------------------------------
+        // 1. MASTER DATASET: 55 DESTINATIONS ACROSS 6 CATEGORIES
+        // ---------------------------------------------------------------------
+        const CATEGORIES = [
+            { id: 'all', name: 'ทั้งหมด', icon: 'fa-globe-asia', count: 55 },
+            { id: 'china', name: 'จีน (10)', icon: 'fa-torii-gate', count: 10 },
+            { id: 'thai-beach', name: 'ทะเลไทย (5)', icon: 'fa-umbrella-beach', count: 5 },
+            { id: 'thai-north', name: 'ภาคเหนือไทย (10)', icon: 'fa-mountain-sun', count: 10 },
+            { id: 'hongkong', name: 'ฮ่องกง (10)', icon: 'fa-city', count: 10 },
+            { id: 'korea', name: 'เกาหลีใต้ (10)', icon: 'fa-heart', count: 10 },
+            { id: 'japan', name: 'ญี่ปุ่น (10)', icon: 'fa-mountain', count: 10 }
+        ];
+
+        const DESTINATIONS = [
+            // --- 1. จีน (China) 10 เมือง ---
+            { id: 'cn-1', category: 'china', categoryLabel: 'จีน (China)', country: 'จีน', name: 'ปักกิ่ง (Beijing)', code: 'PEK', price: 8900, desc: 'เมืองหลวงประวัติศาสตร์ ชมกำแพงเมืองจีนและพระราชวังต้องห้าม', gradient: 'from-red-600 to-amber-600', icon: 'fa-landmark', badge: 'ยอดนิยม' },
+            { id: 'cn-2', category: 'china', categoryLabel: 'จีน (China)', country: 'จีน', name: 'เซี่ยงไฮ้ (Shanghai)', code: 'PVG', price: 8500, desc: 'มหานครสุดล้ำริมแม่น้ำหวงผู่ เดอะบันด์ และเซี่ยงไฮ้ดิสนีย์แลนด์', gradient: 'from-rose-600 to-purple-700', icon: 'fa-building', badge: 'ฟรีวีซ่า' },
+            { id: 'cn-3', category: 'china', categoryLabel: 'จีน (China)', country: 'จีน', name: 'กวางโจว (Guangzhou)', code: 'CAN', price: 6400, desc: 'ศูนย์กลางการค้าและอาหารกวางตุ้งต้นตำรับ ชมหอคอยแคนตันทาวเวอร์', gradient: 'from-orange-500 to-red-600', icon: 'fa-utensils', badge: 'บินใกล้' },
+            { id: 'cn-4', category: 'china', categoryLabel: 'จีน (China)', country: 'จีน', name: 'เฉิงตู (Chengdu)', code: 'CTU', price: 7200, desc: 'บ้านเกิดหมีแพนด้ายักษ์ อาหารเสฉวนรสจัดจ้าน และธรรมชาติสุดอลังการ', gradient: 'from-emerald-600 to-teal-700', icon: 'fa-paw', badge: 'ฮิตมาก' },
+            { id: 'cn-5', category: 'china', categoryLabel: 'จีน (China)', country: 'จีน', name: 'ฉงชิ่ง (Chongqing)', code: 'CKG', price: 6900, desc: 'มหานครภูเขาไฟไซเบอร์พังก์ รถไฟทะลุตึก และหงหยาต้งยามค่ำคืน', gradient: 'from-amber-600 to-red-700', icon: 'fa-train-subway', badge: '' },
+            { id: 'cn-6', category: 'china', categoryLabel: 'จีน (China)', country: 'จีน', name: 'ซีอาน (Xi\'an)', code: 'XIY', price: 7800, desc: 'จุดเริ่มต้นเส้นทางสายไหม ชมกองทัพทหารดินเผาจิ๋นซีฮ่องเต้', gradient: 'from-stone-600 to-amber-700', icon: 'fa-chess-rook', badge: '' },
+            { id: 'cn-7', category: 'china', categoryLabel: 'จีน (China)', country: 'จีน', name: 'หางโจว (Hangzhou)', code: 'HGH', price: 8100, desc: 'สวรรค์บนดินแห่งทะเลสาบซีหู ไร่ชาหลงจิ่ง และเมืองโบราณริมน้ำ', gradient: 'from-teal-600 to-emerald-700', icon: 'fa-water', badge: '' },
+            { id: 'cn-8', category: 'china', categoryLabel: 'จีน (China)', country: 'จีน', name: 'คุนหมิง (Kunming)', code: 'KMG', price: 5800, desc: 'นครแห่งฤดูใบไม้ผลิ อากาศเย็นสบายตลอดปี ประตูสู่ยูนนานและแชงกรีล่า', gradient: 'from-cyan-600 to-blue-700', icon: 'fa-snowflake', badge: 'ราคาคุ้ม' },
+            { id: 'cn-9', category: 'china', categoryLabel: 'จีน (China)', country: 'จีน', name: 'เซินเจิ้น (Shenzhen)', code: 'SZX', price: 6500, desc: 'ซิลิคอนแวลลีย์แห่งเอเชีย เมืองแห่งเทคโนโลยี สวนสนุก และช้อปปิ้ง', gradient: 'from-blue-600 to-indigo-700', icon: 'fa-microchip', badge: '' },
+            { id: 'cn-10', category: 'china', categoryLabel: 'จีน (China)', country: 'จีน', name: 'จางเจียเจี้ย (Zhangjiajie)', code: 'DYG', price: 8600, desc: 'หุบเขาอวตารเสาหินสูงเสียดฟ้า ประตูสวรรค์เทียนเหมินซาน', gradient: 'from-green-600 to-cyan-700', icon: 'fa-mountain', badge: 'ธรรมชาติ' },
+
+            // --- 2. ทะเลไทย (Thai Beaches & Islands) 5 แห่ง ---
+            { id: 'tb-1', category: 'thai-beach', categoryLabel: 'ทะเลไทย (Thai Beaches)', country: 'ไทย', name: 'ภูเก็ต (Phuket)', code: 'HKT', price: 1850, desc: 'ไข่มุกแห่งอันดามัน หาดป่าตอง แหลมพรหมเทพ และย่านเมืองเก่าชิโนโปรตุกีส', gradient: 'from-cyan-500 to-blue-600', icon: 'fa-umbrella-beach', badge: 'ยอดฮิต' },
+            { id: 'tb-2', category: 'thai-beach', categoryLabel: 'ทะเลไทย (Thai Beaches)', country: 'ไทย', name: 'กระบี่ (Krabi)', code: 'KBV', price: 1690, desc: 'สวรรค์คนรักทะเล หาดไร่เลย์ เกาะพีพี ทะเลแหวก และสระมรกต', gradient: 'from-teal-500 to-emerald-600', icon: 'fa-sailboat', badge: '' },
+            { id: 'tb-3', category: 'thai-beach', categoryLabel: 'ทะเลไทย (Thai Beaches)', country: 'ไทย', name: 'เกาะสมุย (สุราษฎร์ธานี)', code: 'USM', price: 2990, desc: 'เกาะสวรรค์อ่าวไทย น้ำใส หาดเฉวง ใกล้หมู่เกาะอ่างทองและเกาะเต่า', gradient: 'from-sky-500 to-indigo-600', icon: 'fa-sun', badge: '' },
+            { id: 'tb-4', category: 'thai-beach', categoryLabel: 'ทะเลไทย (Thai Beaches)', country: 'ไทย', name: 'พัทยา (ชลบุรี)', code: 'UTP', price: 1190, desc: 'เมืองท่องเที่ยวชายทะเลใกล้กรุง เกาะล้าน คาเฟ่ริมหาด และสีสันยามค่ำคืน', gradient: 'from-amber-500 to-orange-600', icon: 'fa-cocktail', badge: 'ใกล้กรุง' },
+            { id: 'tb-5', category: 'thai-beach', categoryLabel: 'ทะเลไทย (Thai Beaches)', country: 'ไทย', name: 'เกาะหลีเป๊ะ (สตูล)', code: 'HDY-LP', price: 2450, desc: 'มัลดีฟส์เมืองไทย ปะการังน้ำตื้นสมบูรณ์ หาดทรายขาวละเอียดดุจแป้ง', gradient: 'from-blue-500 to-teal-500', icon: 'fa-fish', badge: 'น้ำใสมาก' },
+
+            // --- 3. ภาคเหนือของไทย (Northern Thailand) 10 จังหวัด ---
+            { id: 'tn-1', category: 'thai-north', categoryLabel: 'ภาคเหนือไทย (Northern Thailand)', country: 'ไทย', name: 'เชียงใหม่ (Chiang Mai)', code: 'CNX', price: 1590, desc: 'ดอยอินทนนท์ นิมมานเหมินท์ คาเฟ่สุดชิค และวัฒนธรรมล้านนาอันมีเสน่ห์', gradient: 'from-emerald-600 to-green-700', icon: 'fa-mountain-sun', badge: 'ยอดนิยม' },
+            { id: 'tn-2', category: 'thai-north', categoryLabel: 'ภาคเหนือไทย (Northern Thailand)', country: 'ไทย', name: 'เชียงราย (Chiang Rai)', code: 'CEI', price: 1650, desc: 'วัดร่องขุ่น ภูชี้ฟ้า ดอยผาฮี้ จิบกาแฟท่ามกลางทะเลหมอกเหนือสุดแดนสยาม', gradient: 'from-teal-600 to-cyan-700', icon: 'fa-mug-hot', badge: '' },
+            { id: 'tn-3', category: 'thai-north', categoryLabel: 'ภาคเหนือไทย (Northern Thailand)', country: 'ไทย', name: 'น่าน (Nan)', code: 'NNT', price: 1790, desc: 'เมืองสโลว์ไลฟ์กลางหุบเขา ถนนลอยฟ้า ปัว บ่อเกลือ และวัดภูมินทร์', gradient: 'from-green-600 to-lime-700', icon: 'fa-road', badge: 'สโลว์ไลฟ์' },
+            { id: 'tn-4', category: 'thai-north', categoryLabel: 'ภาคเหนือไทย (Northern Thailand)', country: 'ไทย', name: 'แม่ฮ่องสอน (Mae Hong Son)', code: 'HGN', price: 2150, desc: 'เมืองสามหมอก ปาย ปางอุ๋ง บ้านรักไทย สัมผัสอากาศหนาวและวิถีไทใหญ่', gradient: 'from-indigo-600 to-teal-700', icon: 'fa-cloud-sun', badge: 'โรแมนติก' },
+            { id: 'tn-5', category: 'thai-north', categoryLabel: 'ภาคเหนือไทย (Northern Thailand)', country: 'ไทย', name: 'ลำปาง (Lampang)', code: 'LPT', price: 1490, desc: 'เมืองรถม้าที่ไม่หมุนตามกาลเวลา วัดพระธาตุลำปางหลวง และวัดเฉลิมพระเกียรติ', gradient: 'from-amber-600 to-yellow-700', icon: 'fa-horse', badge: '' },
+            { id: 'tn-6', category: 'thai-north', categoryLabel: 'ภาคเหนือไทย (Northern Thailand)', country: 'ไทย', name: 'ลำพูน (Lamphun)', code: 'LPN', price: 1550, desc: 'นครหริภุญชัยอันเก่าแก่ สักการะพระธาตุหริภุญชัยและเดินชิลเมืองรองสุดสงบ', gradient: 'from-yellow-600 to-amber-700', icon: 'fa-gopuram', badge: '' },
+            { id: 'tn-7', category: 'thai-north', categoryLabel: 'ภาคเหนือไทย (Northern Thailand)', country: 'ไทย', name: 'แพร่ (Phrae)', code: 'PRH', price: 1590, desc: 'เสน่ห์คุ้มเจ้าหลวง แพะเมืองผี พระธาตุช่อแฮ และผ้าหม้อห้อมพื้นเมือง', gradient: 'from-blue-700 to-indigo-800', icon: 'fa-shirt', badge: '' },
+            { id: 'tn-8', category: 'thai-north', categoryLabel: 'ภาคเหนือไทย (Northern Thailand)', country: 'ไทย', name: 'พะเยา (Phayao)', code: 'PYO', price: 1690, desc: 'ชมพระอาทิตย์ตกริมกว๊านพะเยา ภูลังกา และวิถีชีวิตเรียบง่ายริมทะเลสาบ', gradient: 'from-cyan-600 to-sky-700', icon: 'fa-water', badge: '' },
+            { id: 'tn-9', category: 'thai-north', categoryLabel: 'ภาคเหนือไทย (Northern Thailand)', country: 'ไทย', name: 'อุตรดิตถ์ (Uttaradit)', code: 'UTD', price: 1450, desc: 'เมืองลับแลแห่งตำนาน ทุเรียนหลง-หลินลับแล และเขื่อนสิริกิติ์', gradient: 'from-lime-600 to-emerald-700', icon: 'fa-tree', badge: '' },
+            { id: 'tn-10', category: 'thai-north', categoryLabel: 'ภาคเหนือไทย (Northern Thailand)', country: 'ไทย', name: 'ตาก (Tak)', code: 'MAQ', price: 1520, desc: 'น้ำตกทีลอซู อุ้มผาง แม่สอด สัมผัสผืนป่าตะวันตกอันอุดมสมบูรณ์', gradient: 'from-emerald-700 to-teal-800', icon: 'fa-campground', badge: '' },
+
+            // --- 4. ฮ่องกง (Hong Kong) 10 ย่าน/สถานที่หลัก ---
+            { id: 'hk-1', category: 'hongkong', categoryLabel: 'ฮ่องกง (Hong Kong)', country: 'ฮ่องกง', name: 'จิมซาจุ่ย (Tsim Sha Tsui)', code: 'HKG-TST', price: 5400, desc: 'ย่านช้อปปิ้งริมอ่าววิคตอเรีย ชมโชว์แสงสี Symphony of Lights และ Avenue of Stars', gradient: 'from-fuchsia-600 to-purple-700', icon: 'fa-bag-shopping', badge: 'ยอดฮิต' },
+            { id: 'hk-2', category: 'hongkong', categoryLabel: 'ฮ่องกง (Hong Kong)', country: 'ฮ่องกง', name: 'มงก๊ก (Mong Kok)', code: 'HKG-MK', price: 5200, desc: 'สวรรค์สายสตรีทฟู้ดและรองเท้าผ้าใบ ตลาดเลดี้ส์มาร์เก็ตสุดคึกคัก', gradient: 'from-pink-600 to-rose-700', icon: 'fa-shoe-prints', badge: '' },
+            { id: 'hk-3', category: 'hongkong', categoryLabel: 'ฮ่องกง (Hong Kong)', country: 'ฮ่องกง', name: 'เซ็นทรัล (Central)', code: 'HKG-CEN', price: 5600, desc: 'ใจกลางย่านธุรกิจ รถรางพีคแทรมขึ้น Victoria Peak และย่านโซโห', gradient: 'from-indigo-600 to-blue-700', icon: 'fa-city', badge: '' },
+            { id: 'hk-4', category: 'hongkong', categoryLabel: 'ฮ่องกง (Hong Kong)', country: 'ฮ่องกง', name: 'คอสเวย์เบย์ (Causeway Bay)', code: 'HKG-CWB', price: 5500, desc: 'แหล่งรวมห้างสรรพสินค้าชั้นนำ ไทม์สแควร์ และแฟชั่นระดับโลก', gradient: 'from-purple-600 to-indigo-700', icon: 'fa-tags', badge: '' },
+            { id: 'hk-5', category: 'hongkong', categoryLabel: 'ฮ่องกง (Hong Kong)', country: 'ฮ่องกง', name: 'ลันเตา / นองปิง (Lantau Island)', code: 'HKG-LNT', price: 5700, desc: 'นั่งกระเช้านองปิง 360 ไหว้พระใหญ่เทียนถาน และฮ่องกงดิสนีย์แลนด์', gradient: 'from-amber-500 to-orange-600', icon: 'fa-dharmachakra', badge: 'สายมู/ครอบครัว' },
+            { id: 'hk-6', category: 'hongkong', categoryLabel: 'ฮ่องกง (Hong Kong)', country: 'ฮ่องกง', name: 'หว่านไจ๋ (Wan Chai)', code: 'HKG-WC', price: 5350, desc: 'ย่านผสมผสานตึกระฟ้ากับวัฒนธรรมดั้งเดิม ใกล้ศูนย์ประชุมริมอ่าว', gradient: 'from-blue-600 to-cyan-700', icon: 'fa-building-columns', badge: '' },
+            { id: 'hk-7', category: 'hongkong', categoryLabel: 'ฮ่องกง (Hong Kong)', country: 'ฮ่องกง', name: 'ซัมซุยโป (Sham Shui Po)', code: 'HKG-SSP', price: 5100, desc: 'ย่านสตรีทอาร์ต คาเฟ่ฮิปสเตอร์ และร้านอาหารมิชลินสตาร์ราคาประหยัด', gradient: 'from-orange-600 to-red-600', icon: 'fa-camera-retro', badge: 'สายกิน' },
+            { id: 'hk-8', category: 'hongkong', categoryLabel: 'ฮ่องกง (Hong Kong)', country: 'ฮ่องกง', name: 'จอร์แดน (Jordan)', code: 'HKG-JOR', price: 5250, desc: 'ตลาดกลางคืน Temple Street อาหารทะเลและบะหมี่เกี๊ยวสูตรต้นตำรับ', gradient: 'from-red-600 to-pink-700', icon: 'fa-bowl-food', badge: '' },
+            { id: 'hk-9', category: 'hongkong', categoryLabel: 'ฮ่องกง (Hong Kong)', country: 'ฮ่องกง', name: 'อเบอร์ดีน (Aberdeen)', code: 'HKG-ABD', price: 5450, desc: 'สัมผัสวิถีชีวิตหมู่บ้านชาวประมงดั้งเดิมและนั่งเรือซัมปันชมอ่าว', gradient: 'from-teal-600 to-blue-700', icon: 'fa-ship', badge: '' },
+            { id: 'hk-10', category: 'hongkong', categoryLabel: 'ฮ่องกง (Hong Kong)', country: 'ฮ่องกง', name: 'สแตนลีย์ (Stanley)', code: 'HKG-STN', price: 5550, desc: 'เมืองตากอากาศริมทะเลสไตล์ยุโรป ตลาดสแตนลีย์ และอาคารเมอร์เรย์เฮาส์', gradient: 'from-sky-500 to-teal-600', icon: 'fa-umbrella', badge: 'ชิลริมทะเล' },
+
+            // --- 5. เกาหลีใต้ (South Korea) 10 เมือง ---
+            { id: 'kr-1', category: 'korea', categoryLabel: 'เกาหลีใต้ (South Korea)', country: 'เกาหลีใต้', name: 'โซล (Seoul)', code: 'ICN', price: 9500, desc: 'เมียงดง ฮงแด พระราชวังเคียงบกกุง สวรรค์ของสายช้อปและ K-Culture', gradient: 'from-pink-500 to-rose-600', icon: 'fa-heart', badge: 'ยอดนิยม' },
+            { id: 'kr-2', category: 'korea', categoryLabel: 'เกาหลีใต้ (South Korea)', country: 'เกาหลีใต้', name: 'ปูซาน (Busan)', code: 'PUS', price: 9200, desc: 'เมืองท่าสุดโรแมนติก หมู่บ้านวัฒนธรรมคัมชอน หาดแฮอึนแด และรถไฟปุ๊กปิ๊ก', gradient: 'from-blue-500 to-cyan-600', icon: 'fa-train', badge: 'ฮิตมาก' },
+            { id: 'kr-3', category: 'korea', categoryLabel: 'เกาหลีใต้ (South Korea)', country: 'เกาหลีใต้', name: 'เกาะเชจู (Jeju Island)', code: 'CJU', price: 9800, desc: 'เกาะสวรรค์ภูเขาไฟฮัลลาซาน ทุ่งดอกไม้ คาเฟ่ริมทะเล และส้มฮัลลาบง', gradient: 'from-orange-500 to-amber-600', icon: 'fa-volcano', badge: '' },
+            { id: 'kr-4', category: 'korea', categoryLabel: 'เกาหลีใต้ (South Korea)', country: 'เกาหลีใต้', name: 'อินชอน (Incheon)', code: 'ICN-CT', price: 8900, desc: 'ไชน่าทาวน์เกาหลี หมู่บ้านเทพนิยายซงวอลดง และสวนสนุกริมทะเลวอลมิโด', gradient: 'from-indigo-500 to-blue-600', icon: 'fa-ferris-wheel', badge: '' },
+            { id: 'kr-5', category: 'korea', categoryLabel: 'เกาหลีใต้ (South Korea)', country: 'เกาหลีใต้', name: 'แทกู (Daegu)', code: 'TAE', price: 8700, desc: 'เมืองแห่งแฟชั่นและคาเฟ่ สวนสนุก E-World และกระเช้าภูเขาพัลกงซาน', gradient: 'from-purple-500 to-pink-600', icon: 'fa-mug-saucer', badge: '' },
+            { id: 'kr-6', category: 'korea', categoryLabel: 'เกาหลีใต้ (South Korea)', country: 'เกาหลีใต้', name: 'แทจอน (Daejeon)', code: 'DJN', price: 8600, desc: 'เมืองแห่งวิทยาศาสตร์และบ่อน้ำพุร้อนยูซอง พร้อมเบเกอรี่ชื่อดังระดับประเทศ', gradient: 'from-teal-500 to-emerald-600', icon: 'fa-atom', badge: '' },
+            { id: 'kr-7', category: 'korea', categoryLabel: 'เกาหลีใต้ (South Korea)', country: 'เกาหลีใต้', name: 'กวางจู (Gwangju)', code: 'KWJ', price: 8800, desc: 'เมืองหลวงแห่งศิลปะและวัฒนธรรมเกาหลีใต้ ถนนศิลปะและอาหารรสเลิศ', gradient: 'from-rose-500 to-orange-600', icon: 'fa-palette', badge: '' },
+            { id: 'kr-8', category: 'korea', categoryLabel: 'เกาหลีใต้ (South Korea)', country: 'เกาหลีใต้', name: 'ซูวอน (Suwon)', code: 'SWU', price: 9100, desc: 'ป้อมปราการฮวาซองมรดกโลก ตามรอยซีรีส์ดัง และไก่ทอดซูวอนต้นตำรับ', gradient: 'from-amber-600 to-stone-700', icon: 'fa-fort-awesome', badge: 'ตามรอยซีรีส์' },
+            { id: 'kr-9', category: 'korea', categoryLabel: 'เกาหลีใต้ (South Korea)', country: 'เกาหลีใต้', name: 'คยองจู (Gyeongju)', code: 'GJU', price: 9300, desc: 'พิพิธภัณฑ์ไร้กำแพง อดีตราชธานีอาณาจักรชิลลา สวยงามทุกฤดูกาล', gradient: 'from-emerald-600 to-teal-700', icon: 'fa-landmark-dome', badge: '' },
+            { id: 'kr-10', category: 'korea', categoryLabel: 'เกาหลีใต้ (South Korea)', country: 'เกาหลีใต้', name: 'ชุนชอน / เกาะนามิ (Chuncheon)', code: 'CHN', price: 9400, desc: 'เกาะนามิสุดโรแมนติก ปั่นเรลไบค์ชมวิว และชิมทัคคาลบี้ต้นตำรับ', gradient: 'from-yellow-500 to-orange-600', icon: 'fa-leaf', badge: 'โรแมนติก' },
+
+            // --- 6. ญี่ปุ่น (Japan) 10 เมือง ---
+            { id: 'jp-1', category: 'japan', categoryLabel: 'ญี่ปุ่น (Japan)', country: 'ญี่ปุ่น', name: 'โตเกียว (Tokyo)', code: 'NRT', price: 12900, desc: 'มหานครที่ไม่เคยหลับใหล ชิบูย่า ชินจูกุ วัดอาซากุสะ และโตเกียวดิสนีย์รีสอร์ท', gradient: 'from-rose-600 to-red-700', icon: 'fa-torii-gate', badge: 'ยอดนิยม' },
+            { id: 'jp-2', category: 'japan', categoryLabel: 'ญี่ปุ่น (Japan)', country: 'ญี่ปุ่น', name: 'โอซาก้า (Osaka)', code: 'KIX', price: 12500, desc: 'ครัวแห่งญี่ปุ่น ป้ายกูลิโกะโดทงโบริ ปราสาทโอซาก้า และ Universal Studios', gradient: 'from-orange-500 to-red-600', icon: 'fa-shrimp', badge: 'สายกิน' },
+            { id: 'jp-3', category: 'japan', categoryLabel: 'ญี่ปุ่น (Japan)', country: 'ญี่ปุ่น', name: 'เกียวโต (Kyoto)', code: 'UKY', price: 12800, desc: 'เมืองหลวงเก่าสุดคลาสสิก ศาลเจ้าฟูชิมิอินาริ ป่าไผ่อาราชิยาม่า และชุดกิโมโน', gradient: 'from-red-700 to-amber-700', icon: 'fa-fan', badge: 'วัฒนธรรม' },
+            { id: 'jp-4', category: 'japan', categoryLabel: 'ญี่ปุ่น (Japan)', country: 'ญี่ปุ่น', name: 'ซัปโปโร / ฮอกไกโด (Sapporo)', code: 'CTS', price: 14500, desc: 'อาณาจักรหิมะและสกีรีสอร์ท คลองโอตารุ ปูยักษ์ฮอกไกโด และเบียร์ซัปโปโร', gradient: 'from-sky-500 to-blue-700', icon: 'fa-snowman', badge: 'หิมะ/สกี' },
+            { id: 'jp-5', category: 'japan', categoryLabel: 'ญี่ปุ่น (Japan)', country: 'ญี่ปุ่น', name: 'ฟุกุโอกะ (Fukuoka)', code: 'FUK', price: 11200, desc: 'ประตูสู่คิวชู ราเมงข้อสอบต้นตำรับ ซุ้มอาหารยะไต และยูฟุอินออนเซ็น', gradient: 'from-indigo-600 to-purple-700', icon: 'fa-bowl-rice', badge: 'บินใกล้สุด' },
+            { id: 'jp-6', category: 'japan', categoryLabel: 'ญี่ปุ่น (Japan)', country: 'ญี่ปุ่น', name: 'นาโกย่า (Nagoya)', code: 'NGO', price: 11900, desc: 'จุดตั้งต้นสู่ชิราคาวาโกะ ปราสาทนาโกย่า และสวนสนุก Ghibli Park', gradient: 'from-amber-600 to-red-700', icon: 'fa-crown', badge: '' },
+            { id: 'jp-7', category: 'japan', categoryLabel: 'ญี่ปุ่น (Japan)', country: 'ญี่ปุ่น', name: 'โยโกฮาม่า (Yokohama)', code: 'YOK', price: 12700, desc: 'เมืองท่าสุดโมเดิร์นใกล้โตเกียว ไชน่าทาวน์ พิพิธภัณฑ์ราเมง และโกดังอิฐแดง', gradient: 'from-blue-600 to-indigo-700', icon: 'fa-anchor', badge: '' },
+            { id: 'jp-8', category: 'japan', categoryLabel: 'ญี่ปุ่น (Japan)', country: 'ญี่ปุ่น', name: 'โอกินาว่า (Okinawa)', code: 'OKA', price: 11800, desc: 'ฮาวายแห่งญี่ปุ่น พิพิธภัณฑ์สัตว์น้ำชูราอุมิ ดำน้ำดูปะการัง และปราสาทชูริ', gradient: 'from-cyan-500 to-teal-600', icon: 'fa-water', badge: 'ทะเลญี่ปุ่น' },
+            { id: 'jp-9', category: 'japan', categoryLabel: 'ญี่ปุ่น (Japan)', country: 'ญี่ปุ่น', name: 'นารา (Nara)', code: 'NAR', price: 12400, desc: 'ทักทายน้องกวางแสนรู้ในสวนนารา และชมพระใหญ่แห่งวัดโทไดจิ', gradient: 'from-emerald-600 to-green-700', icon: 'fa-leaf', badge: '' },
+            { id: 'jp-10', category: 'japan', categoryLabel: 'ญี่ปุ่น (Japan)', country: 'ญี่ปุ่น', name: 'คานาซาว่า (Kanazawa)', code: 'KMQ', price: 13200, desc: 'ลิตเติ้ลเกียวโต สวนเคนโรคุเอ็น 1 ใน 3 สวนสวยที่สุดในญี่ปุ่น และไอศกรีมทองคำ', gradient: 'from-yellow-500 to-amber-700', icon: 'fa-sparkles', badge: '' }
+        ];
+
+        // ---------------------------------------------------------------------
+        // 2. STATE MANAGEMENT
+        // ---------------------------------------------------------------------
+        let currentCategory = 'all';
+        let searchQuery = '';
+        let selectedDestination = null;
+        let bookings = JSON.parse(localStorage.getItem('siamvoyage_bookings') || '[]');
+        let lastCreatedTicket = null;
+
+        // ---------------------------------------------------------------------
+        // 3. INITIALIZATION
+        // ---------------------------------------------------------------------
+        document.addEventListener('DOMContentLoaded', () => {
+            renderCategoryTabs();
+            renderDestinations();
+            updateBookingBadge();
+            setupDefaultDates();
+        });
+
+        function setupDefaultDates() {
+            const today = new Date();
+            const depart = new Date(today);
+            depart.setDate(today.getDate() + 7);
+            const ret = new Date(today);
+            ret.setDate(today.getDate() + 11);
+
+            const formatDate = (d) => d.toISOString().split('T')[0];
+            const departInput = document.getElementById('depart-date');
+            const returnInput = document.getElementById('return-date');
+            
+            departInput.min = formatDate(today);
+            departInput.value = formatDate(depart);
+            returnInput.min = formatDate(depart);
+            returnInput.value = formatDate(ret);
+
+            departInput.addEventListener('change', () => {
+                returnInput.min = departInput.value;
+                if (returnInput.value < departInput.value) {
+                    returnInput.value = departInput.value;
+                }
+            });
+        }
+
+        // ---------------------------------------------------------------------
+        // 4. RENDERING CATEGORY TABS & DESTINATION CARDS
+        // ---------------------------------------------------------------------
+        function renderCategoryTabs() {
+            const container = document.getElementById('category-tabs');
+            container.innerHTML = CATEGORIES.map(cat => {
+                const isActive = currentCategory === cat.id;
+                return `
+                    <button onclick="selectCategory('${cat.id}')" 
+                        class="flex-shrink-0 inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-all duration-200 ${
+                            isActive 
+                            ? 'bg-blue-600 text-white shadow-md shadow-blue-600/20' 
+                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200/80 hover:text-slate-800'
+                        }">
+                        <i class="fa-solid ${cat.icon} text-xs ${isActive ? 'text-blue-200' : 'text-slate-400'}"></i>
+                        <span>${cat.name}</span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function selectCategory(catId) {
+            currentCategory = catId;
+            renderCategoryTabs();
+            renderDestinations();
+        }
+
+        function handleSearch() {
+            const input = document.getElementById('search-input');
+            const clearBtn = document.getElementById('clear-search-btn');
+            searchQuery = input.value.trim().toLowerCase();
+            
+            if (searchQuery.length > 0) {
+                clearBtn.classList.remove('hidden');
+            } else {
+                clearBtn.classList.add('hidden');
+            }
+            renderDestinations();
+        }
+
+        function clearSearch() {
+            const input = document.getElementById('search-input');
+            input.value = '';
+            searchQuery = '';
+            document.getElementById('clear-search-btn').classList.add('hidden');
+            renderDestinations();
+        }
+
+        function resetFilters() {
+            currentCategory = 'all';
+            clearSearch();
+            document.getElementById('sort-select').value = 'default';
+            renderCategoryTabs();
+            renderDestinations();
+        }
+
+        function renderDestinations() {
+            const grid = document.getElementById('destinations-grid');
+            const emptyState = document.getElementById('empty-state');
+            const sortType = document.getElementById('sort-select').value;
+
+            // Filter
+            let filtered = DESTINATIONS.filter(item => {
+                const matchCat = currentCategory === 'all' || item.category === currentCategory;
+                const matchQuery = !searchQuery || 
+                    item.name.toLowerCase().includes(searchQuery) ||
+                    item.country.toLowerCase().includes(searchQuery) ||
+                    item.categoryLabel.toLowerCase().includes(searchQuery) ||
+                    item.desc.toLowerCase().includes(searchQuery) ||
+                    item.code.toLowerCase().includes(searchQuery);
+                return matchCat && matchQuery;
+            });
+
+            // Sort
+            if (sortType === 'price-asc') {
+                filtered.sort((a, b) => a.price - b.price);
+            } else if (sortType === 'price-desc') {
+                filtered.sort((a, b) => b.price - a.price);
+            } else if (sortType === 'name') {
+                filtered.sort((a, b) => a.name.localeCompare(b.name, 'th'));
+            }
+
+            // Update Section Headings
+            const catObj = CATEGORIES.find(c => c.id === currentCategory);
+            document.getElementById('section-title').textContent = currentCategory === 'all' 
+                ? 'จุดหมายปลายทางทั้งหมด' 
+                : `หมวดหมู่: ${catObj.name}`;
+            document.getElementById('section-subtitle').textContent = `พบ ${filtered.length} จุดหมายปลายทางพร้อมให้บริการจองตั๋ว`;
+
+            if (filtered.length === 0) {
+                grid.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            grid.innerHTML = filtered.map(dest => `
+                <article class="group bg-white rounded-2xl border border-slate-200/80 overflow-hidden shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col">
+                    <!-- Card Visual Header -->
+                    <div class="relative h-40 bg-gradient-to-br ${dest.gradient} p-5 text-white flex flex-col justify-between overflow-hidden">
+                        <!-- Decorative Watermark Icon -->
+                        <i class="fa-solid ${dest.icon} absolute -right-4 -bottom-4 text-8xl text-white/15 group-hover:scale-110 transition-transform duration-500"></i>
+                        
+                        <div class="relative z-10 flex items-center justify-between gap-2">
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-black/25 backdrop-blur-sm text-xs font-medium">
+                                <i class="fa-solid fa-location-dot text-[10px]"></i>
+                                ${dest.country}
+                            </span>
+                            ${dest.badge ? `
+                                <span class="px-2.5 py-0.5 rounded-full bg-white text-slate-800 text-[11px] font-bold shadow-sm">
+                                    ${dest.badge}
+                                </span>
+                            ` : `
+                                <span class="font-mono text-xs text-white/80 bg-white/15 px-2 py-0.5 rounded">${dest.code}</span>
+                            `}
+                        </div>
+
+                        <div class="relative z-10">
+                            <span class="text-[11px] font-mono text-white/80 block">${dest.code}</span>
+                            <h3 class="text-lg font-bold leading-snug drop-shadow-sm">${dest.name}</h3>
+                        </div>
+                    </div>
+
+                    <!-- Card Body -->
+                    <div class="p-5 flex-1 flex flex-col justify-between">
+                        <div>
+                            <div class="text-[11px] font-medium text-blue-600 mb-1.5">${dest.categoryLabel}</div>
+                            <p class="text-sm text-slate-600 line-clamp-2 leading-relaxed mb-4">
+                                ${dest.desc}
+                            </p>
+                        </div>
+
+                        <div class="pt-3 border-t border-slate-100 flex items-end justify-between gap-2">
+                            <div>
+                                <span class="text-[11px] text-slate-400 block">ราคาเริ่มต้น / เที่ยว</span>
+                                <div class="text-xl font-bold text-slate-800">
+                                    ฿${dest.price.toLocaleString()}
+                                </div>
+                            </div>
+                            <button onclick="openBookingModal('${dest.id}')" 
+                                class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-95 text-white text-sm font-semibold shadow-sm shadow-blue-600/20 transition-all flex items-center gap-1.5">
+                                <span>เลือกจองตั๋ว</span>
+                                <i class="fa-solid fa-arrow-right text-xs"></i>
+                            </button>
+                        </div>
+                    </div>
+                </article>
+            `).join('');
+        }
+
+        // ---------------------------------------------------------------------
+        // 5. BOOKING MODAL & DYNAMIC PRICE CALCULATION
+        // ---------------------------------------------------------------------
+        function openBookingModal(destId) {
+            selectedDestination = DESTINATIONS.find(d => d.id === destId);
+            if (!selectedDestination) return;
+
+            // Populate Modal UI
+            const banner = document.getElementById('modal-header-banner');
+            banner.className = `relative p-6 text-white bg-gradient-to-r ${selectedDestination.gradient}`;
+            
+            document.getElementById('modal-category-badge').textContent = selectedDestination.categoryLabel;
+            document.getElementById('modal-code-badge').textContent = selectedDestination.code;
+            document.getElementById('modal-dest-name').textContent = selectedDestination.name;
+            document.getElementById('modal-dest-desc').textContent = selectedDestination.desc;
+
+            // Reset counts
+            document.getElementById('adult-count').value = 1;
+            document.getElementById('child-count').value = 0;
+            document.getElementById('cabin-class').value = 'Economy';
+            document.querySelector('input[name="tripType"][value="roundtrip"]').checked = true;
+
+            calculateTotal();
+            document.getElementById('booking-modal').classList.remove('hidden');
+        }
+
+        function closeBookingModal() {
+            document.getElementById('booking-modal').classList.add('hidden');
+        }
+
+        function adjustPassenger(type, delta) {
+            const input = document.getElementById(`${type}-count`);
+            let val = parseInt(input.value) + delta;
+            const min = type === 'adult' ? 1 : 0;
+            if (val < min) val = min;
+            if (val > 9) val = 9;
+            input.value = val;
+            calculateTotal();
+        }
+
+        function calculateTotal() {
+            if (!selectedDestination) return 0;
+
+            const tripType = document.querySelector('input[name="tripType"]:checked').value;
+            const returnWrapper = document.getElementById('return-date-wrapper');
+            const returnInput = document.getElementById('return-date');
+
+            if (tripType === 'oneway') {
+                returnWrapper.classList.add('opacity-40', 'pointer-events-none');
+                returnInput.required = false;
+            } else {
+                returnWrapper.classList.remove('opacity-40', 'pointer-events-none');
+                returnInput.required = true;
+            }
+
+            const adults = parseInt(document.getElementById('adult-count').value);
+            const children = parseInt(document.getElementById('child-count').value);
+            const cabin = document.getElementById('cabin-class').value;
+
+            // Multipliers
+            const tripMultiplier = tripType === 'roundtrip' ? 2 : 1;
+            let cabinMultiplier = 1;
+            if (cabin === 'Business') cabinMultiplier = 1.8;
+            if (cabin === 'First Class') cabinMultiplier = 2.6;
+
+            const basePrice = selectedDestination.price;
+            const adultTotal = adults * basePrice * tripMultiplier * cabinMultiplier;
+            const childTotal = children * (basePrice * 0.75) * tripMultiplier * cabinMultiplier;
+            const grandTotal = Math.round(adultTotal + childTotal);
+
+            // Update UI
+            const tripLabel = tripType === 'roundtrip' ? 'ไป-กลับ' : 'เที่ยวเดียว';
+            const paxLabel = children > 0 ? `ผู้ใหญ่ ${adults}, เด็ก ${children}` : `ผู้ใหญ่ ${adults} ท่าน`;
+            document.getElementById('price-breakdown-text').textContent = `${paxLabel} • ${cabin} • ${tripLabel}`;
+            document.getElementById('total-price-display').textContent = `฿${grandTotal.toLocaleString()}`;
+
+            return grandTotal;
+        }
+
+        // ---------------------------------------------------------------------
+        // 6. SUBMIT BOOKING & GENERATE E-TICKET
+        // ---------------------------------------------------------------------
+        function submitBooking(e) {
+            e.preventDefault();
+            if (!selectedDestination) return;
+
+            const tripType = document.querySelector('input[name="tripType"]:checked').value;
+            const origin = document.getElementById('origin-select').value;
+            const departDate = document.getElementById('depart-date').value;
+            const returnDate = tripType === 'roundtrip' ? document.getElementById('return-date').value : '-';
+            const adults = parseInt(document.getElementById('adult-count').value);
+            const children = parseInt(document.getElementById('child-count').value);
+            const cabin = document.getElementById('cabin-class').value;
+            const passengerName = document.getElementById('passenger-name').value.trim();
+            const passengerPhone = document.getElementById('passenger-phone').value.trim();
+            const totalPrice = calculateTotal();
+
+            // Generate Booking Reference & Flight No
+            const bookingRef = 'SV-' + Math.floor(100000 + Math.random() * 900000);
+            const flightNo = 'SV-' + Math.floor(100 + Math.random() * 899);
+
+            const ticketData = {
+                bookingRef,
+                flightNo,
+                destination: selectedDestination,
+                origin,
+                tripType: tripType === 'roundtrip' ? 'ไป-กลับ' : 'เที่ยวเดียว',
+                departDate,
+                returnDate,
+                adults,
+                children,
+                cabin,
+                passengerName,
+                passengerPhone,
+                totalPrice,
+                bookedAt: new Date().toLocaleString('th-TH')
+            };
+
+            // Save to localStorage
+            bookings.unshift(ticketData);
+            localStorage.setItem('siamvoyage_bookings', JSON.stringify(bookings));
+            updateBookingBadge();
+
+            // Close booking modal and open E-Ticket modal
+            closeBookingModal();
+            showETicket(ticketData);
+            showToast(`จองตั๋วไป ${selectedDestination.name} สำเร็จ!`, 'success');
+        }
+
+        function showETicket(ticket) {
+            lastCreatedTicket = ticket;
+
+            // Extract origin airport code in parentheses e.g. "BKK / DMK" -> "BKK"
+            const originMatch = ticket.origin.match(/\(([^)]+)\)/);
+            const originCode = originMatch ? originMatch[1].split('/')[0].trim() : 'BKK';
+            const originCity = ticket.origin.split('(')[0].trim();
+
+            document.getElementById('ticket-banner').className = `bg-gradient-to-r ${ticket.destination.gradient} px-6 py-4 text-white flex justify-between items-center`;
+            document.getElementById('ticket-cabin-badge').textContent = ticket.cabin.toUpperCase();
+            document.getElementById('ticket-ref').textContent = ticket.bookingRef;
+            document.getElementById('ticket-origin-code').textContent = originCode;
+            document.getElementById('ticket-origin-name').textContent = originCity;
+            document.getElementById('ticket-trip-type').textContent = ticket.tripType;
+            document.getElementById('ticket-flight-no').textContent = ticket.flightNo;
+            document.getElementById('ticket-dest-code').textContent = ticket.destination.code;
+            document.getElementById('ticket-dest-name').textContent = ticket.destination.name;
+
+            document.getElementById('ticket-passenger').textContent = ticket.passengerName;
+            document.getElementById('ticket-pax').textContent = ticket.children > 0 
+                ? `ผู้ใหญ่ ${ticket.adults}, เด็ก ${ticket.children}` 
+                : `ผู้ใหญ่ ${ticket.adults} ท่าน`;
+            document.getElementById('ticket-depart').textContent = formatThaiDate(ticket.departDate);
+            document.getElementById('ticket-return').textContent = ticket.returnDate !== '-' ? formatThaiDate(ticket.returnDate) : 'เที่ยวเดียว';
+            document.getElementById('ticket-phone').textContent = ticket.passengerPhone;
+            document.getElementById('ticket-price').textContent = `฿${ticket.totalPrice.toLocaleString()}`;
+
+            // Generate deterministic SVG QR Code pattern based on bookingRef
+            document.getElementById('ticket-qr').innerHTML = generateQRCodeSVG(ticket.bookingRef);
+
+            document.getElementById('eticket-modal').classList.remove('hidden');
+        }
+
+        function closeETicketModal() {
+            document.getElementById('eticket-modal').classList.add('hidden');
+        }
+
+        function copyTicketRef() {
+            if (!lastCreatedTicket) return;
+            const textToCopy = `${lastCreatedTicket.bookingRef} - ${lastCreatedTicket.destination.name} (${lastCreatedTicket.passengerName})`;
+            
+            const tempInput = document.createElement('input');
+            tempInput.value = textToCopy;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+
+            showToast('คัดลอกรหัสการจองเรียบร้อยแล้ว', 'info');
+        }
+
+        // ---------------------------------------------------------------------
+        // 7. MY BOOKINGS HISTORY (LOCALSTORAGE)
+        // ---------------------------------------------------------------------
+        function updateBookingBadge() {
+            document.getElementById('booking-count-badge').textContent = bookings.length;
+        }
+
+        function openMyBookingsModal() {
+            renderBookingsList();
+            document.getElementById('my-bookings-modal').classList.remove('hidden');
+        }
+
+        function closeMyBookingsModal() {
+            document.getElementById('my-bookings-modal').classList.add('hidden');
+        }
+
+        function switchToMyBookings() {
+            closeETicketModal();
+            openMyBookingsModal();
+        }
+
+        function renderBookingsList() {
+            const container = document.getElementById('bookings-list-container');
+            const clearBtn = document.getElementById('clear-all-bookings-btn');
+
+            if (bookings.length === 0) {
+                clearBtn.classList.add('hidden');
+                container.innerHTML = `
+                    <div class="text-center py-12">
+                        <div class="w-16 h-16 mx-auto mb-3 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center text-2xl">
+                            <i class="fa-solid fa-ticket"></i>
+                        </div>
+                        <h4 class="text-base font-semibold text-slate-700">ยังไม่มีประวัติการจองตั๋ว</h4>
+                        <p class="text-sm text-slate-500 mt-1">เลือกจุดหมายปลายทางที่คุณสนใจแล้วกด "เลือกจองตั๋ว" ได้เลย</p>
+                    </div>
+                `;
+                return;
+            }
+
+            clearBtn.classList.remove('hidden');
+            container.innerHTML = bookings.map((b, index) => `
+                <div class="border border-slate-200 rounded-2xl p-4 hover:border-blue-300 transition-all bg-white shadow-sm">
+                    <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                        <div class="flex items-center gap-2">
+                            <span class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 font-mono text-xs font-bold">${b.bookingRef}</span>
+                            <span class="text-xs text-slate-500">${b.cabin} • ${b.tripType}</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs text-emerald-600 font-medium bg-emerald-50 px-2 py-0.5 rounded-full">ยืนยันแล้ว</span>
+                            <button onclick="deleteBooking(${index})" title="ลบรายการนี้" class="text-slate-400 hover:text-rose-500 p-1 transition-colors">
+                                <i class="fa-solid fa-trash-can text-xs"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                            <div class="text-xs text-slate-400">${b.origin} <i class="fa-solid fa-arrow-right mx-1 text-[10px]"></i></div>
+                            <div class="text-lg font-bold text-slate-800">${b.destination.name}</div>
+                            <div class="text-xs text-slate-500 mt-1">
+                                <i class="fa-regular fa-calendar mr-1 text-blue-500"></i> เดินทาง: ${formatThaiDate(b.departDate)}
+                                ${b.returnDate !== '-' ? ` - ${formatThaiDate(b.returnDate)}` : ''}
+                            </div>
+                            <div class="text-xs text-slate-500 mt-0.5">
+                                <i class="fa-regular fa-user mr-1 text-blue-500"></i> ผู้จอง: ${b.passengerName} (${b.children > 0 ? `ผู้ใหญ่ ${b.adults}, เด็ก ${b.children}` : `ผู้ใหญ่ ${b.adults}`})
+                            </div>
+                        </div>
+
+                        <div class="flex sm:flex-col items-center sm:items-end justify-between border-t sm:border-t-0 pt-2 sm:pt-0 border-slate-100">
+                            <div class="text-lg font-bold text-blue-600">฿${b.totalPrice.toLocaleString()}</div>
+                            <button onclick="viewSavedETicket(${index})" class="px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-blue-600 text-white text-xs font-medium transition-colors flex items-center gap-1.5">
+                                <i class="fa-solid fa-qrcode"></i>
+                                <span>เปิดดู E-Ticket</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function viewSavedETicket(index) {
+            const ticket = bookings[index];
+            if (!ticket) return;
+            closeMyBookingsModal();
+            showETicket(ticket);
+        }
+
+        function deleteBooking(index) {
+            bookings.splice(index, 1);
+            localStorage.setItem('siamvoyage_bookings', JSON.stringify(bookings));
+            updateBookingBadge();
+            renderBookingsList();
+            showToast('ลบรายการจองเรียบร้อยแล้ว', 'info');
+        }
+
+        function clearAllBookings() {
+            bookings = [];
+            localStorage.setItem('siamvoyage_bookings', JSON.stringify(bookings));
+            updateBookingBadge();
+            renderBookingsList();
+            showToast('ล้างประวัติการจองทั้งหมดแล้ว', 'info');
+        }
+
+        // ---------------------------------------------------------------------
+        // 8. HELPER UTILITIES (THAI DATE, QR GENERATOR, TOAST)
+        // ---------------------------------------------------------------------
+        function formatThaiDate(dateStr) {
+            if (!dateStr || dateStr === '-') return '-';
+            const months = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+            const [y, m, d] = dateStr.split('-');
+            return `${parseInt(d)} ${months[parseInt(m) - 1]} ${parseInt(y) + 543}`;
+        }
+
+        function generateQRCodeSVG(seedText) {
+            let hash = 0;
+            for (let i = 0; i < seedText.length; i++) {
+                hash = ((hash << 5) - hash) + seedText.charCodeAt(i);
+                hash |= 0;
+            }
+            const size = 9;
+            let rects = '';
+            for (let r = 0; r < size; r++) {
+                for (let c = 0; c < size; c++) {
+                    // Corner finder patterns
+                    const isCorner = (r < 3 && c < 3) || (r < 3 && c >= size - 3) || (r >= size - 3 && c < 3);
+                    const bit = isCorner || (((Math.abs(hash) + r * 7 + c * 13) % 3) === 0);
+                    if (bit) {
+                        rects += `<rect x="${c * 10}" y="${r * 10}" width="9" height="9" rx="1.5" fill="#1e293b"/>`;
+                    }
+                }
+            }
+            return `<svg viewBox="0 0 90 90" class="w-full h-full">${rects}</svg>`;
+        }
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const bg = type === 'success' ? 'bg-emerald-600' : 'bg-slate-800';
+            const icon = type === 'success' ? 'fa-circle-check' : 'fa-circle-info';
+
+            toast.className = `${bg} text-white px-4 py-3 rounded-xl shadow-lg flex items-center gap-2.5 text-sm font-medium transform transition-all duration-300 translate-x-full opacity-0`;
+            toast.innerHTML = `<i class="fa-solid ${icon}"></i><span>${message}</span>`;
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-x-full', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('translate-x-full', 'opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
